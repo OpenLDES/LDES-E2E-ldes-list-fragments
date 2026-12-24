@@ -4,13 +4,14 @@
       "ES2022"
     ],
     "module": "ES2022",
-    "moduleResolution": "Node",
+    "moduleResolution": "Bundler",
     "target": "ES2022",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "baseUrl": "./src",
+    "rootDir": "./src",
+    "types": ["node"],
     "outDir": "./dist",
     /* Visit https://aka.ms/tsconfig.json to read more about this file */
     /* type checking */

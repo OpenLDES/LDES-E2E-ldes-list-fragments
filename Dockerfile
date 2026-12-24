@@ -1,23 +1,25 @@
 # build environment
-FROM node:25-bullseye-slim AS builder
-# fix vulnerabilities
-ARG NPM_TAG=11.12.1
+FROM node:26-alpine AS builder
+ARG NPM_TAG=12.2.3
 RUN npm install -g npm@${NPM_TAG}
 # build it
 WORKDIR /build
 COPY . .
 RUN npm ci
 RUN npm run build
+# keep only production dependencies
+RUN npm prune --omit=dev
 
 # run environment
-FROM node:25-bullseye-slim
-# fix vulnerabilities
-# note: trivy insists this to be on the same RUN line
-RUN apt-get -y update && apt-get -y upgrade
-RUN apt-get -y install apt-utils
+FROM node:26-alpine
+# fix vulnerabilities & install signal-handler wrapper
+# npm is not needed at runtime, so remove it to reduce the attack surface
+RUN apk upgrade --no-cache && apk add --no-cache dumb-init \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /usr/ldes
 # setup to run as less-privileged user
 COPY --chown=node:node --from=builder /build/package*.json ./
+COPY --chown=node:node --from=builder /build/node_modules ./node_modules
 COPY --chown=node:node --from=builder /build/dist/*.js ./
 # env vars
 ENV FOLLOW=
@@ -27,14 +29,8 @@ ARG MIME_TYPE=
 ENV MIME_TYPE=${MIME_TYPE}
 ARG POLL_INTERVAL=
 ENV POLL_INTERVAL=${POLL_INTERVAL}
-# install signal-handler wrapper
-RUN apt-get -y install dumb-init
+ENV NODE_ENV=production
 # set start command
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-# fix vulnerabilities
-RUN npm install -g npm@${NPM_TAG}
-# install dependancies
-ENV NODE_ENV=production
-RUN npm ci --omit=dev
 USER node
 CMD ["sh", "-c", "node ./index.js --silent=${SILENT} --mime-type=${MIME_TYPE} --poll-interval=${POLL_INTERVAL} --follow=${FOLLOW}"]
